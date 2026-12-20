@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -28,31 +29,23 @@
 
 <a-scene renderer="antialias: true; colorManagement: true" background="color: #070d22" vr-mode-ui="enabled: true" id="escena">
 
-  <a-assets>
-    <!-- Para un video propio: <video id="vid" src="video.mp4" loop crossorigin="anonymous"></video> -->
-  </a-assets>
+  <a-assets></a-assets>
 
-  <!-- Cielo con estrellas -->
   <a-sky color="#070d22"></a-sky>
   <a-entity id="estrellas"></a-entity>
 
-  <!-- Luces -->
   <a-entity light="type: ambient; color: #8fa6d9; intensity: 0.7"></a-entity>
   <a-entity light="type: directional; color: #ffe9b0; intensity: 0.9" position="-3 8 4"></a-entity>
 
-  <!-- Suelo (clic para teletransportarse) -->
   <a-circle class="clickable" id="suelo" rotation="-90 0 0" radius="40" color="#10244d" teleport-suelo></a-circle>
   <a-ring rotation="-90 0 0" position="0 0.01 0" radius-inner="39" radius-outer="40" color="#e8c872"></a-ring>
   <a-ring rotation="-90 0 0" position="0 0.01 0" radius-inner="5" radius-outer="5.15" color="#e8c872"></a-ring>
 
-  <!-- Escultura de datos: atractor de Lorenz -->
   <a-entity id="lorenz" position="0 2.2 0" lorenz></a-entity>
   <a-text value="Atractor de Lorenz" align="center" position="0 0.6 0" color="#e8c872" width="5"></a-text>
 
-  <!-- Pabellones: se generan desde el arreglo SALAS del script -->
   <a-entity id="salas"></a-entity>
 
-  <!-- Jugador -->
   <a-entity id="rig" position="0 0 9">
     <a-entity camera="active: true" look-controls wasd-controls="acceleration: 40" position="0 1.6 0">
       <a-entity cursor="rayOrigin: mouse; fuse: false" raycaster="objects: .clickable"></a-entity>
@@ -63,9 +56,7 @@
 </a-scene>
 
 <script>
-/* =====================  CONFIGURA AQUÍ TUS SALAS  =====================
-   titulo, texto: lo que se muestra. url: página a abrir (dashboards de
-   GitHub Pages, apps de Streamlit, etc.). Agrega o quita las que quieras. */
+/* ===== CONFIGURA AQUÍ TUS SALAS ===== */
 const SALAS = [
   { titulo:"Física Biológica", texto:"Simuladores interactivos del curso.", color:"#2a6fdb", url:"https://example.com" },
   { titulo:"Clima y Matemáticas", texto:"Pronóstico y cambio climático.",     color:"#1fa37a", url:"https://example.com" },
@@ -74,7 +65,6 @@ const SALAS = [
   { titulo:"Encuesta SPA-CSC",   texto:"Dashboard estadístico.",              color:"#d9534f", url:"https://example.com" }
 ];
 
-/* Teletransporte al hacer clic/gatillo en el suelo */
 AFRAME.registerComponent('teleport-suelo',{
   init(){ this.el.addEventListener('click',e=>{
     const p=e.detail.intersection&&e.detail.intersection.point; if(!p)return;
@@ -82,7 +72,6 @@ AFRAME.registerComponent('teleport-suelo',{
   });}
 });
 
-/* Atractor de Lorenz como nube de puntos 3D */
 AFRAME.registerComponent('lorenz',{
   init(){
     const N=9000, pos=new Float32Array(N*3), col=new Float32Array(N*3);
@@ -102,7 +91,6 @@ AFRAME.registerComponent('lorenz',{
   tick(t,dt){ this.pts.rotation.y+=dt*0.0003; }
 });
 
-/* Estrellas */
 (function(){
   const g=new THREE.BufferGeometry(), n=1500, a=new Float32Array(n*3);
   for(let i=0;i<n;i++){
@@ -115,7 +103,6 @@ AFRAME.registerComponent('lorenz',{
   });
 })();
 
-/* Construir pabellones en círculo */
 const cont=document.getElementById('salas');
 SALAS.forEach((s,i)=>{
   const ang=(i/SALAS.length)*Math.PI*2, R=16;
@@ -137,7 +124,6 @@ SALAS.forEach((s,i)=>{
   cont.appendChild(e);
 });
 
-/* Panel informativo (modo escritorio) y visor de páginas */
 const escena=document.getElementById('escena');
 function abrir(s){
   document.getElementById('pt').textContent=s.titulo;
@@ -147,7 +133,7 @@ function abrir(s){
   b.onclick=()=>{document.getElementById('marco').src=s.url;document.getElementById('visor').style.display='block';};
   const a=document.createElement('a'); a.textContent='Nueva pestaña'; a.href=s.url; a.target='_blank'; a.style.marginLeft='6px';
   ac.append(b,a);
-  if(escena.is('vr-mode')){ escena.exitVR(); }   // las páginas web no se pueden mostrar dentro de VR
+  if(escena.is('vr-mode')){ escena.exitVR(); }
 }
 document.getElementById('cerrar').onclick=()=>{
   document.getElementById('visor').style.display='none';
