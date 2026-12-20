@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Metaverso Quiroz · Espacio VR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.6.0/dist/aframe.min.js"></script>
+<style>
+  html,body{margin:0;height:100%;background:#0b1530;font-family:system-ui,sans-serif}
+  #credito{position:fixed;left:0;right:0;bottom:6px;text-align:center;color:#e8c872;font-size:12px;z-index:5;pointer-events:none;text-shadow:0 0 4px #000}
+  #panel{position:fixed;top:10px;left:10px;z-index:6;max-width:300px;background:rgba(11,21,48,.85);color:#fff;border:1px solid #e8c872;border-radius:10px;padding:10px 12px;font-size:13px}
+  #panel h3{margin:0 0 4px;color:#e8c872;font-size:15px}
+  #panel button,#panel a{display:inline-block;margin-top:6px;padding:6px 10px;border-radius:6px;border:0;background:#e8c872;color:#0b1530;font-weight:600;text-decoration:none;cursor:pointer;font-size:13px}
+  #visor{position:fixed;inset:6% 6% 8% 6%;z-index:9;display:none;background:#000;border:2px solid #e8c872;border-radius:10px}
+  #visor iframe{width:100%;height:100%;border:0;border-radius:8px}
+  #cerrar{position:absolute;top:-14px;right:-14px;width:32px;height:32px;border-radius:50%;border:0;background:#e8c872;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+
+<div id="panel">
+  <h3 id="pt">Bienvenido al Metaverso</h3>
+  <div id="pd">Camina con W A S D y mira con el mouse. Haz clic en un pabellón. Con gafas VR pulsa el ícono de gafas (abajo a la derecha) y usa el gatillo para teletransportarte al suelo.</div>
+  <div id="acciones"></div>
+</div>
+<div id="visor"><button id="cerrar">✕</button><iframe id="marco" allowfullscreen></iframe></div>
+<div id="credito">Diseño Vibe Coding por Ing. Hernán Quiroz</div>
+
+<a-scene renderer="antialias: true; colorManagement: true" background="color: #070d22" vr-mode-ui="enabled: true" id="escena">
+
+  <a-assets>
+    <!-- Para un video propio: <video id="vid" src="video.mp4" loop crossorigin="anonymous"></video> -->
+  </a-assets>
+
+  <!-- Cielo con estrellas -->
+  <a-sky color="#070d22"></a-sky>
+  <a-entity id="estrellas"></a-entity>
+
+  <!-- Luces -->
+  <a-entity light="type: ambient; color: #8fa6d9; intensity: 0.7"></a-entity>
+  <a-entity light="type: directional; color: #ffe9b0; intensity: 0.9" position="-3 8 4"></a-entity>
+
+  <!-- Suelo (clic para teletransportarse) -->
+  <a-circle class="clickable" id="suelo" rotation="-90 0 0" radius="40" color="#10244d" teleport-suelo></a-circle>
+  <a-ring rotation="-90 0 0" position="0 0.01 0" radius-inner="39" radius-outer="40" color="#e8c872"></a-ring>
+  <a-ring rotation="-90 0 0" position="0 0.01 0" radius-inner="5" radius-outer="5.15" color="#e8c872"></a-ring>
+
+  <!-- Escultura de datos: atractor de Lorenz -->
+  <a-entity id="lorenz" position="0 2.2 0" lorenz></a-entity>
+  <a-text value="Atractor de Lorenz" align="center" position="0 0.6 0" color="#e8c872" width="5"></a-text>
+
+  <!-- Pabellones: se generan desde el arreglo SALAS del script -->
+  <a-entity id="salas"></a-entity>
+
+  <!-- Jugador -->
+  <a-entity id="rig" position="0 0 9">
+    <a-entity camera="active: true" look-controls wasd-controls="acceleration: 40" position="0 1.6 0">
+      <a-entity cursor="rayOrigin: mouse; fuse: false" raycaster="objects: .clickable"></a-entity>
+    </a-entity>
+    <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 60"></a-entity>
+    <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 60"></a-entity>
+  </a-entity>
+</a-scene>
+
+<script>
+/* =====================  CONFIGURA AQUÍ TUS SALAS  =====================
+   titulo, texto: lo que se muestra. url: página a abrir (dashboards de
+   GitHub Pages, apps de Streamlit, etc.). Agrega o quita las que quieras. */
+const SALAS = [
+  { titulo:"Física Biológica", texto:"Simuladores interactivos del curso.", color:"#2a6fdb", url:"https://example.com" },
+  { titulo:"Clima y Matemáticas", texto:"Pronóstico y cambio climático.",     color:"#1fa37a", url:"https://example.com" },
+  { titulo:"Energía EPM",        texto:"Series de tiempo de energía.",        color:"#d99a1e", url:"https://example.com" },
+  { titulo:"Galería de Arte de Datos", texto:"Obras generadas con datasets.", color:"#b04fd1", url:"https://example.com" },
+  { titulo:"Encuesta SPA-CSC",   texto:"Dashboard estadístico.",              color:"#d9534f", url:"https://example.com" }
+];
+
+/* Teletransporte al hacer clic/gatillo en el suelo */
+AFRAME.registerComponent('teleport-suelo',{
+  init(){ this.el.addEventListener('click',e=>{
+    const p=e.detail.intersection&&e.detail.intersection.point; if(!p)return;
+    document.getElementById('rig').object3D.position.set(p.x,0,p.z);
+  });}
+});
+
+/* Atractor de Lorenz como nube de puntos 3D */
+AFRAME.registerComponent('lorenz',{
+  init(){
+    const N=9000, pos=new Float32Array(N*3), col=new Float32Array(N*3);
+    let x=0.1,y=0,z=0; const dt=0.008, s=10,r=28,b=8/3, k=0.07, c=new THREE.Color();
+    for(let i=0;i<N;i++){
+      const dx=s*(y-x), dy=x*(r-z)-y, dz=x*y-b*z;
+      x+=dx*dt; y+=dy*dt; z+=dz*dt;
+      pos.set([x*k,(z-25)*k,y*k],i*3);
+      c.setHSL(0.55+0.15*i/N,0.9,0.6); col.set([c.r,c.g,c.b],i*3);
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    g.setAttribute('color',new THREE.BufferAttribute(col,3));
+    this.pts=new THREE.Points(g,new THREE.PointsMaterial({size:0.03,vertexColors:true}));
+    this.el.setObject3D('mesh',this.pts);
+  },
+  tick(t,dt){ this.pts.rotation.y+=dt*0.0003; }
+});
+
+/* Estrellas */
+(function(){
+  const g=new THREE.BufferGeometry(), n=1500, a=new Float32Array(n*3);
+  for(let i=0;i<n;i++){
+    const r=90, th=Math.random()*Math.PI*2, ph=Math.acos(Math.random()*0.95+0.02);
+    a.set([r*Math.sin(ph)*Math.cos(th), r*Math.cos(ph), r*Math.sin(ph)*Math.sin(th)],i*3);
+  }
+  g.setAttribute('position',new THREE.BufferAttribute(a,3));
+  document.getElementById('escena').addEventListener('loaded',()=>{
+    document.getElementById('estrellas').setObject3D('m',new THREE.Points(g,new THREE.PointsMaterial({size:0.5,color:0xffffff})));
+  });
+})();
+
+/* Construir pabellones en círculo */
+const cont=document.getElementById('salas');
+SALAS.forEach((s,i)=>{
+  const ang=(i/SALAS.length)*Math.PI*2, R=16;
+  const x=Math.sin(ang)*R, z=-Math.cos(ang)*R, rot=-ang*180/Math.PI;
+  const e=document.createElement('a-entity');
+  e.setAttribute('position',`${x} 0 ${z}`);
+  e.setAttribute('rotation',`0 ${-rot} 0`);
+  e.innerHTML=`
+    <a-box position="0 0.15 0" width="7" height="0.3" depth="3" color="#0f1d40"></a-box>
+    <a-box position="-3.2 1.8 0" width="0.2" height="3.4" depth="0.2" color="${s.color}"></a-box>
+    <a-box position="3.2 1.8 0" width="0.2" height="3.4" depth="0.2" color="${s.color}"></a-box>
+    <a-box class="clickable" position="0 2 0" width="5.6" height="3" depth="0.15" color="${s.color}" opacity="0.9"
+       animation__h="property: scale; to: 1.05 1.05 1.05; startEvents: mouseenter; dur:200"
+       animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur:200"></a-box>
+    <a-text value="${s.titulo}" align="center" position="0 2.4 0.1" width="6" color="#fff"></a-text>
+    <a-text value="${s.texto}" align="center" position="0 1.6 0.1" width="4.6" color="#f5efd8" wrap-count="30"></a-text>
+    <a-text value="Haz clic para abrir" align="center" position="0 0.9 0.1" width="3.5" color="#e8c872"></a-text>`;
+  e.querySelector('.clickable').addEventListener('click',()=>abrir(s));
+  cont.appendChild(e);
+});
+
+/* Panel informativo (modo escritorio) y visor de páginas */
+const escena=document.getElementById('escena');
+function abrir(s){
+  document.getElementById('pt').textContent=s.titulo;
+  document.getElementById('pd').textContent=s.texto;
+  const ac=document.getElementById('acciones'); ac.innerHTML='';
+  const b=document.createElement('button'); b.textContent='Ver aquí';
+  b.onclick=()=>{document.getElementById('marco').src=s.url;document.getElementById('visor').style.display='block';};
+  const a=document.createElement('a'); a.textContent='Nueva pestaña'; a.href=s.url; a.target='_blank'; a.style.marginLeft='6px';
+  ac.append(b,a);
+  if(escena.is('vr-mode')){ escena.exitVR(); }   // las páginas web no se pueden mostrar dentro de VR
+}
+document.getElementById('cerrar').onclick=()=>{
+  document.getElementById('visor').style.display='none';
+  document.getElementById('marco').src='about:blank';
+};
+</script>
+</body>
+</html>
